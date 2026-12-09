@@ -31,6 +31,10 @@ Build values using `null`, `bool`, `int`, `float`, `string`, `array`, and `objec
        (json/field "active" (json/bool True))])))
 ```
 
+`from_bytes` accepts a `BitArray`; `from_string` (also named `parse`) accepts
+a `String`. `to_bytes` produces UTF-8 `BitArray` bytes; `to_string` is an alias
+for `stringify`. The byte decoder validates UTF-8.
+
 `parse` returns `Result Json DecodeError`. `stringify` returns a compact `String`
 for valid typed JSON values. Strings and keys must contain valid UTF-8.
 

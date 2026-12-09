@@ -1,0 +1,147 @@
+(use std/result [Result])
+(use std/option [Option])
+(use std/map [Map])
+(use std/pair [Pair])
+(use std/list)
+
+;;; JSON values preserve the distinction between integers and floats.
+(pub type Json
+  [Null
+   (Boolean ~ Bool)
+   (Integer ~ Int)
+   (Float ~ Float)
+   (String ~ String)
+   (Array ~ (List Json))
+   (Object ~ (Map String Json))])
+
+(pub type PathSegment
+  [(Field ~ String)
+   (Index ~ Int)])
+
+(pub type DecodeReason
+  [(InvalidJson ~ String)
+   MissingField
+   (TypeMismatch ~ String String)])
+
+;;; Paths run from outermost to innermost; parsing errors have an empty path.
+(pub type DecodeError
+  [:path (List PathSegment)
+   :reason DecodeReason])
+
+;;; Parse exactly one document. Requires Erlang/OTP 27 or newer.
+(pub extern let parse ~ (String -> Result Json DecodeError) mond_json_helpers/parse)
+
+;;; Compact JSON. Object key order and original formatting are not preserved.
+(pub extern let stringify ~ (Json -> String) mond_json_helpers/stringify)
+
+(pub let null {}
+  Null)
+
+(pub let bool {value}
+  (Boolean value))
+
+(pub let int {value}
+  (Integer value))
+
+(pub let float {value}
+  (Float value))
+
+(pub let string {value}
+  (String value))
+
+(pub let array {values}
+  (Array values))
+
+(pub let field {name value}
+  (Pair :first name :second value))
+
+;;; Later fields replace earlier fields with the same name.
+(pub let object {fields}
+  (Object
+    (list/foldl
+      (f {entry values} -> (map/put (:first entry) (:second entry) values))
+      (map/new)
+      fields)))
+
+(let kind {value}
+  (match value with
+    Null -> "null"
+    (Boolean _) -> "boolean"
+    (Integer _) -> "integer"
+    (Float _) -> "float"
+    (String _) -> "string"
+    (Array _) -> "array"
+    (Object _) -> "object"))
+
+(let mismatch {expected value}
+  (Error (DecodeError :path [] :reason (TypeMismatch expected (kind value)))))
+
+;;; Prefix a field when descending into a nested handwritten codec.
+(pub let at_field {name result}
+  (match result with
+    (Ok value) -> (Ok value)
+    (Error error) -> (Error
+                       (DecodeError
+                         :path [(Field name) | (:path error)]
+                         :reason (:reason error)))))
+
+;;; A missing key points to the field; a non-object points to the object itself.
+(pub let get_field {name value}
+  (match value with
+    (Object values) ->
+      (match (map/get name values) with
+        (Some item) -> (Ok item)
+        None -> (Error (DecodeError :path [(Field name)] :reason MissingField)))
+    _ -> (mismatch "object" value)))
+
+(pub let as_string {value}
+  (match value with
+    (String item) -> (Ok item)
+    _ -> (mismatch "string" value)))
+
+(pub let as_int {value}
+  (match value with
+    (Integer item) -> (Ok item)
+    _ -> (mismatch "integer" value)))
+
+(pub let as_float {value}
+  (match value with
+    (Float item) -> (Ok item)
+    _ -> (mismatch "float" value)))
+
+(pub let as_bool {value}
+  (match value with
+    (Boolean item) -> (Ok item)
+    _ -> (mismatch "boolean" value)))
+
+(pub let as_array {value}
+  (match value with
+    (Array item) -> (Ok item)
+    _ -> (mismatch "array" value)))
+
+(pub let as_object {value}
+  (match value with
+    (Object item) -> (Ok item)
+    _ -> (mismatch "object" value)))
+
+(let read_field {reader name value}
+  (let? [item (get_field name value)]
+    (at_field name (reader item))))
+
+(pub let string_field {name value}
+  (read_field as_string name value))
+
+(pub let int_field {name value}
+  (read_field as_int name value))
+
+(pub let float_field {name value}
+  (read_field as_float name value))
+
+(pub let bool_field {name value}
+  (read_field as_bool name value))
+
+(pub let array_field {name value}
+  (read_field as_array name value))
+
+(pub let object_field {name value}
+  (read_field as_object name value))

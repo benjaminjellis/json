@@ -1,0 +1,8 @@
+[package]
+name = "user_req"
+version = "0.1.0"
+min_mond_version = "0.0.21"
+
+[dependencies]
+json = { path = "../.." }
+std = { git = "https://github.com/benjaminjellis/mond-std.git", tag = "0.0.12" }

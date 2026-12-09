@@ -1,0 +1,97 @@
+;;; Exact wire bytes avoid relying on Mond string-literal escape handling.
+(extern let bytes ~ ((List Int) -> String) erlang/list_to_binary)
+(use lib [UserReq])
+(use json [DecodeError PathSegment DecodeReason])
+(use std/result [Result])
+(use std/testing [assert_eq])
+
+(test
+  "handwritten codec round trip through package import"
+  (let [request (UserReq :name "Zoë 🌍" :user_name "zoe")]
+    (assert_eq
+      (lib/user_req_from_json (lib/user_req_to_json request))
+      (Ok request))))
+
+(test
+  "encoding has both fields"
+  (assert_eq
+    (json/parse (lib/user_req_to_json (UserReq :name "Ben" :user_name "ben")))
+    (Ok
+      (json/object
+        [(json/field "name" (json/string "Ben"))
+         (json/field "user_name" (json/string "ben"))]))))
+
+(test
+  "decoding ignores unrelated fields"
+  (assert_eq
+    (lib/user_req_from_json
+      (bytes
+        [123
+         34
+         110
+         97
+         109
+         101
+         34
+         58
+         34
+         66
+         101
+         110
+         34
+         44
+         34
+         117
+         115
+         101
+         114
+         95
+         110
+         97
+         109
+         101
+         34
+         58
+         34
+         98
+         101
+         110
+         34
+         44
+         34
+         101
+         120
+         116
+         114
+         97
+         34
+         58
+         52
+         50
+         125]))
+    (Ok (UserReq :name "Ben" :user_name "ben"))))
+
+(test
+  "let? propagates the first field error"
+  (assert_eq
+    (lib/user_req_from_json
+      (bytes [123 34 110 97 109 101 34 58 110 117 108 108 125]))
+    (Error
+      (DecodeError
+        :path [(Field "name")]
+        :reason (TypeMismatch "string" "null")))))
+
+(test
+  "missing second field"
+  (assert_eq
+    (lib/user_req_from_json
+      (bytes [123 34 110 97 109 101 34 58 34 66 101 110 34 125]))
+    (Error (DecodeError :path [(Field "user_name")] :reason MissingField))))
+
+(test
+  "parse errors propagate before field errors"
+  (assert_eq
+    (lib/user_req_from_json "{")
+    (match (json/parse "{") with
+      (Error error) -> (Error error)
+      _ -> (Ok (UserReq :name "" :user_name "")))))

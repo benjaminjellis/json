@@ -1,0 +1,35 @@
+name: Compile and Test
+
+on:
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "29.1.2"
+          rebar3-version: "3.28.0"
+      - name: Verify OTP
+        run: erl -noshell -eval 'io:format("~s~n",[erlang:system_info(otp_release)]), halt().'
+      - name: Install mond
+        run: cargo install --git https://github.com/benjaminjellis/mond.git bahn
+      - name: Check formatting
+        run: bahn format --check
+      - name: Build
+        run: bahn build
+      - name: Test
+        run: bahn test
+      - name: Check consumer formatting
+        working-directory: examples/user_req
+        run: bahn format --check
+      - name: Build consumer
+        working-directory: examples/user_req
+        run: bahn build
+      - name: Test consumer
+        working-directory: examples/user_req
+        run: bahn test

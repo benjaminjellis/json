@@ -1,0 +1,23 @@
+(use std/result [Result])
+(use json)
+
+(pub type UserReq
+  [:name String
+   :user_name String])
+
+(pub let user_req_to_json {request}
+  (match request with
+    (UserReq :name name :user_name user_name) -> (json/stringify
+                                                   (json/object
+                                                     [(json/field
+                                                        "name"
+                                                        (json/string name))
+                                                      (json/field
+                                                        "user_name"
+                                                        (json/string user_name))]))))
+
+(pub let user_req_from_json {text}
+  (let? [value (json/parse text)
+         name (json/string_field "name" value)
+         user_name (json/string_field "user_name" value)]
+    (Ok (UserReq :name name :user_name user_name))))

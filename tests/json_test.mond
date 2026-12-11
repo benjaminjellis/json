@@ -4,6 +4,7 @@
 (use std/result [Result])
 (use std/testing [assert_eq])
 (use std/map)
+(use std/bit_array)
 
 (let round_trip {value}
   (assert_eq (lib/parse (lib/stringify value)) (Ok value)))
@@ -562,3 +563,24 @@
         (lib/object
           [(lib/field "address" (lib/object [(lib/field "city" Null)]))]))
       (mismatch "string" "null" [(Field "address") (Field "city")]))))
+
+(test
+  "bytes round trip"
+  (let [value (lib/object [(lib/field "name" (lib/string "Zoë 🌍"))])]
+    (assert_eq (lib/from_bytes (lib/to_bytes value)) (Ok value))))
+
+(test
+  "byte decoder rejects invalid UTF-8"
+  (match (lib/from_bytes (bit_array/from_string (bytes [34 255 34]))) with
+    (Error error) ->
+      (match (:reason error) with
+        (InvalidJson _) -> (assert_eq (:path error) [])
+        _ -> (assert_eq True False))
+    _ -> (assert_eq True False)))
+
+(test
+  "byte and string encoders agree"
+  (let [value (lib/array [(lib/int 1) (lib/string "🌍")])]
+    (assert_eq
+      (lib/to_bytes value)
+      (bit_array/from_string (lib/to_string value)))))

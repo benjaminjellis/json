@@ -3,6 +3,7 @@
 (use std/map [Map])
 (use std/pair [Pair])
 (use std/list)
+(use std/bit_array [BitArray])
 
 ;;; JSON values preserve the distinction between integers and floats.
 (pub type Json
@@ -145,3 +146,15 @@
 
 (pub let object_field {name value}
   (read_field as_object name value))
+
+;;; Decode a JSON document from UTF-8 bytes.
+(pub extern let from_bytes ~ (BitArray -> Result Json DecodeError) mond_json_helpers/parse)
+
+;;; Encode a JSON value as compact UTF-8 bytes.
+(pub extern let to_bytes ~ (Json -> BitArray) mond_json_helpers/stringify)
+
+(pub let from_string {text}
+  (parse text))
+
+(pub let to_string {value}
+  (stringify value))
